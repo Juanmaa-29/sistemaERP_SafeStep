@@ -1,0 +1,24 @@
+<article class="kpi-card">
+  <div
+    class="kpi-icon"
+    [class]="'kpi-icon ' + variant"
+  >
+    {{ icon }}
+  </div>
+
+  <div class="kpi-content">
+    <span class="kpi-title">
+      {{ title }}
+    </span>
+
+    <strong class="kpi-value">
+      {{ value }}
+    </strong>
+
+    @if (subtitle) {
+      <small class="kpi-subtitle">
+        {{ subtitle }}
+      </small>
+    }
+  </div>
+</article>

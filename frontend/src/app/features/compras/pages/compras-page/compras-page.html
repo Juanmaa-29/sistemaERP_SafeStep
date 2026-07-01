@@ -1,0 +1,550 @@
+<section class="compras-page">
+  <div class="page-heading">
+    <div>
+      <p>Abastecimiento e inventario</p>
+      <h2>Compras</h2>
+      <span>Registra pedidos y recibe mercancía de proveedores.</span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevaCompra()"
+    >
+      + Nueva compra
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Compras registradas</span>
+      <strong>{{ resumen.cantidadCompras }}</strong>
+      <small>Órdenes encontradas</small>
+    </article>
+
+    <article class="summary-card">
+      <span>Monto comprado</span>
+      <strong>{{ resumen.montoComprado | currency: 'MXN' }}</strong>
+      <small>Sin compras canceladas</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Compras recibidas</span>
+      <strong>{{ resumen.montoRecibido | currency: 'MXN' }}</strong>
+      <small>Ya ingresaron al inventario</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Compras pendientes</span>
+      <strong>{{ resumen.montoPendiente | currency: 'MXN' }}</strong>
+      <small>Esperando recepción</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscarCompra">Buscar compra</label>
+        <input
+          id="buscarCompra"
+          type="text"
+          [(ngModel)]="buscar"
+          placeholder="Folio o proveedor"
+          (keyup.enter)="buscarCompras()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="estadoCompraFiltro">Estado</label>
+        <select
+          id="estadoCompraFiltro"
+          [(ngModel)]="estadoFiltro"
+          (change)="buscarCompras()"
+        >
+          <option value="">Todos</option>
+          <option value="Pendiente">Pendiente</option>
+          <option value="Recibida">Recibida</option>
+          <option value="Cancelada">Cancelada</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="buscarCompras()"
+        >
+          Buscar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando compras...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar las compras</strong>
+        <p>{{ error }}</p>
+
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarModulo()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (compras.length === 0) {
+      <div class="state-box">
+        <strong>No hay compras para mostrar</strong>
+        <p>Registra una nueva compra o cambia los filtros.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Proveedor</th>
+              <th>Fecha</th>
+              <th>Total</th>
+              <th>Estado</th>
+              <th>Pago</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (compra of compras; track compra.idCompra) {
+              <tr>
+                <td class="folio">#{{ compra.idCompra }}</td>
+
+                <td>
+                  <strong>{{ compra.proveedor.nombre }}</strong>
+                  <small>
+                    {{ compra.proveedor.productoSuministrado || 'Proveedor general' }}
+                  </small>
+                </td>
+
+                <td>
+                  {{ compra.fechaCompra | date: 'dd/MM/yyyy HH:mm' }}
+                </td>
+
+                <td class="money">
+                  {{ compra.total | currency: 'MXN' }}
+                </td>
+
+                <td>
+                  <span
+                    class="status"
+                    [class]="'status ' + claseEstado(compra.estado)"
+                  >
+                    {{ compra.estado }}
+                  </span>
+                </td>
+
+                <td>
+                  @if (compra.totalPagado > 0) {
+                    <strong>{{ compra.totalPagado | currency: 'MXN' }}</strong>
+                    <small>{{ compra.metodoPago }}</small>
+                  } @else {
+                    <span class="payment-pending">Sin egreso</span>
+                  }
+                </td>
+
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="detail-button"
+                      (click)="verDetalle(compra)"
+                    >
+                      Ver detalle
+                    </button>
+
+                    @if (compra.estado === 'Pendiente') {
+                      <button
+                        type="button"
+                        class="receive-button"
+                        (click)="abrirRecepcion(compra)"
+                      >
+                        Recibir
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div class="modal-backdrop" (click)="cerrarFormulario()">
+    <section
+      class="modal modal-large"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <span>Nueva operación</span>
+          <h3>Registrar compra</h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          (click)="cerrarFormulario()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="proveedorCompra">Proveedor</label>
+            <select
+              id="proveedorCompra"
+              [(ngModel)]="idProveedor"
+            >
+              <option [ngValue]="null">Selecciona un proveedor</option>
+
+              @for (
+                proveedor of catalogos.proveedores;
+                track proveedor.idProveedor
+              ) {
+                <option [ngValue]="proveedor.idProveedor">
+                  {{ proveedor.nombre }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="estadoNuevaCompra">Estado inicial</label>
+            <select
+              id="estadoNuevaCompra"
+              [(ngModel)]="estadoCompra"
+            >
+              <option value="Pendiente">Pendiente</option>
+              <option value="Recibida">Recibida y pagada</option>
+            </select>
+          </div>
+
+          @if (estadoCompra === 'Recibida') {
+            <div class="form-field">
+              <label for="metodoPagoCompra">Método de pago</label>
+              <select
+                id="metodoPagoCompra"
+                [(ngModel)]="metodoPago"
+              >
+                <option value="Transferencia">Transferencia</option>
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Otro">Otro</option>
+              </select>
+            </div>
+          }
+
+          <div class="form-field field-wide">
+            <label for="observacionesCompra">Observaciones</label>
+            <textarea
+              id="observacionesCompra"
+              rows="3"
+              maxlength="255"
+              [(ngModel)]="observaciones"
+              placeholder="Información adicional de la compra"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="product-builder">
+          <div class="form-field">
+            <label for="productoCompra">Producto o componente</label>
+            <select
+              id="productoCompra"
+              [(ngModel)]="idProducto"
+              (change)="seleccionarProducto()"
+            >
+              <option [ngValue]="null">Selecciona un producto</option>
+
+              @for (
+                producto of catalogos.productos;
+                track producto.idProducto
+              ) {
+                <option [ngValue]="producto.idProducto">
+                  {{ producto.sku }} · {{ producto.nombre }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="cantidadCompra">Cantidad</label>
+            <input
+              id="cantidadCompra"
+              type="number"
+              min="1"
+              step="1"
+              [(ngModel)]="cantidadProducto"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="costoCompra">Costo unitario</label>
+            <input
+              id="costoCompra"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="costoProducto"
+            />
+          </div>
+
+          <button
+            type="button"
+            class="secondary-button add-button"
+            (click)="agregarProducto()"
+          >
+            Agregar
+          </button>
+        </div>
+
+        <div class="purchase-lines">
+          @if (lineas.length === 0) {
+            <div class="empty-lines">
+              Todavía no has agregado productos.
+            </div>
+          } @else {
+            @for (
+              linea of lineas;
+              track linea.producto.idProducto
+            ) {
+              <div class="purchase-line">
+                <div>
+                  <strong>{{ linea.producto.nombre }}</strong>
+                  <span>{{ linea.producto.sku }} · {{ linea.producto.categoria }}</span>
+                </div>
+
+                <span>{{ linea.cantidad }} unidades</span>
+                <span>{{ linea.costoUnitario | currency: 'MXN' }} c/u</span>
+                <strong>{{ linea.subtotal | currency: 'MXN' }}</strong>
+
+                <button
+                  type="button"
+                  (click)="eliminarLinea(linea.producto.idProducto)"
+                >
+                  Eliminar
+                </button>
+              </div>
+            }
+          }
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message">
+            {{ mensajeFormulario }}
+          </div>
+        }
+
+        <div class="purchase-total">
+          <span>Total de la compra</span>
+          <strong>{{ totalFormulario() | currency: 'MXN' }}</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="guardando"
+          (click)="cerrarFormulario()"
+        >
+          Cancelar
+        </button>
+
+        <button
+          type="button"
+          class="primary-button"
+          [disabled]="guardando"
+          (click)="guardarCompra()"
+        >
+          {{ guardando ? 'Guardando...' : 'Registrar compra' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (mostrarDetalle && compraSeleccionada) {
+  <div class="modal-backdrop" (click)="cerrarDetalle()">
+    <section class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span>Compra #{{ compraSeleccionada.idCompra }}</span>
+          <h3>Detalle de compra</h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          (click)="cerrarDetalle()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body detail-content">
+        <div class="detail-grid">
+          <div>
+            <span>Proveedor</span>
+            <strong>{{ compraSeleccionada.proveedor.nombre }}</strong>
+          </div>
+
+          <div>
+            <span>Fecha</span>
+            <strong>
+              {{ compraSeleccionada.fechaCompra | date: 'dd/MM/yyyy HH:mm' }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Estado</span>
+            <strong>{{ compraSeleccionada.estado }}</strong>
+          </div>
+
+          <div>
+            <span>Recepción</span>
+            <strong>
+              {{
+                compraSeleccionada.fechaRecepcion
+                  ? (compraSeleccionada.fechaRecepcion | date: 'dd/MM/yyyy HH:mm')
+                  : 'Pendiente'
+              }}
+            </strong>
+          </div>
+
+          <div>
+            <span>Pago registrado</span>
+            <strong>{{ compraSeleccionada.totalPagado | currency: 'MXN' }}</strong>
+          </div>
+
+          <div>
+            <span>Método</span>
+            <strong>{{ compraSeleccionada.metodoPago || 'Sin pago' }}</strong>
+          </div>
+        </div>
+
+        <div class="detail-products">
+          @for (
+            detalle of compraSeleccionada.detalles;
+            track detalle.idDetalleCompra
+          ) {
+            <div>
+              <span>
+                {{ detalle.cantidad }} × {{ detalle.producto }}
+                · {{ detalle.costoUnitario | currency: 'MXN' }} c/u
+              </span>
+
+              <strong>{{ detalle.subtotal | currency: 'MXN' }}</strong>
+            </div>
+          }
+        </div>
+
+        @if (compraSeleccionada.observaciones) {
+          <div class="observations">
+            <span>Observaciones</span>
+            <p>{{ compraSeleccionada.observaciones }}</p>
+          </div>
+        }
+
+        <div class="purchase-total">
+          <span>Total</span>
+          <strong>{{ compraSeleccionada.total | currency: 'MXN' }}</strong>
+        </div>
+      </div>
+    </section>
+  </div>
+}
+
+@if (mostrarRecepcion && compraARecibir) {
+  <div class="modal-backdrop" (click)="cerrarRecepcion()">
+    <section class="modal modal-small" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span>Compra #{{ compraARecibir.idCompra }}</span>
+          <h3>Recibir compra</h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          (click)="cerrarRecepcion()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <p class="reception-text">
+          Se aumentará el inventario y se registrará un egreso por
+          <strong>{{ compraARecibir.total | currency: 'MXN' }}</strong>.
+        </p>
+
+        <div class="form-field">
+          <label for="metodoRecepcion">Método de pago</label>
+          <select
+            id="metodoRecepcion"
+            [(ngModel)]="metodoPagoRecepcion"
+          >
+            <option value="Transferencia">Transferencia</option>
+            <option value="Efectivo">Efectivo</option>
+            <option value="Tarjeta">Tarjeta</option>
+            <option value="Otro">Otro</option>
+          </select>
+        </div>
+
+        @if (mensajeRecepcion) {
+          <div class="form-message">
+            {{ mensajeRecepcion }}
+          </div>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="recibiendo"
+          (click)="cerrarRecepcion()"
+        >
+          Cancelar
+        </button>
+
+        <button
+          type="button"
+          class="primary-button"
+          [disabled]="recibiendo"
+          (click)="confirmarRecepcion()"
+        >
+          {{ recibiendo ? 'Procesando...' : 'Confirmar recepción' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

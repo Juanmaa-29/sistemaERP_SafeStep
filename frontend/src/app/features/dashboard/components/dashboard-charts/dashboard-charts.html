@@ -1,0 +1,85 @@
+<section class="charts-grid">
+  <article class="chart-card chart-wide">
+    <div class="chart-header">
+      <div>
+        <span class="chart-eyebrow">
+          Comportamiento del mes
+        </span>
+
+        <h3>Evolución de ventas</h3>
+      </div>
+
+      <span class="chart-badge">
+        MXN por día
+      </span>
+    </div>
+
+    <div
+      echarts
+      class="chart chart-large"
+      [options]="ventasOption"
+      [autoResize]="true"
+    ></div>
+  </article>
+
+  <article class="chart-card chart-wide">
+    <div class="chart-header">
+      <div>
+        <span class="chart-eyebrow">
+          Demanda de productos
+        </span>
+
+        <h3>Productos más vendidos</h3>
+      </div>
+
+      <span class="chart-badge">
+        Unidades
+      </span>
+    </div>
+
+    <div
+      echarts
+      class="chart chart-large"
+      [options]="productosOption"
+      [autoResize]="true"
+    ></div>
+  </article>
+
+  <article class="chart-card">
+    <div class="chart-header">
+      <div>
+        <span class="chart-eyebrow">
+          Ingresos confirmados
+        </span>
+
+        <h3>Métodos de pago</h3>
+      </div>
+    </div>
+
+    <div
+      echarts
+      class="chart"
+      [options]="pagosOption"
+      [autoResize]="true"
+    ></div>
+  </article>
+
+  <article class="chart-card">
+    <div class="chart-header">
+      <div>
+        <span class="chart-eyebrow">
+          Seguimiento de soporte
+        </span>
+
+        <h3>Estado de incidencias</h3>
+      </div>
+    </div>
+
+    <div
+      echarts
+      class="chart"
+      [options]="incidenciasOption"
+      [autoResize]="true"
+    ></div>
+  </article>
+</section>

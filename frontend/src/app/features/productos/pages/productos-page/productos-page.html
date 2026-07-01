@@ -1,0 +1,426 @@
+<section class="productos-page">
+  <div class="page-heading">
+    <div>
+      <p>Catálogo comercial y de componentes</p>
+      <h2>Productos</h2>
+      <span>
+        Administra precios, costos, categorías y niveles mínimos de stock.
+      </span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevoProducto()"
+    >
+      + Nuevo producto
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Total del catálogo</span>
+      <strong>{{ resumen.totalProductos }}</strong>
+      <small>{{ resumen.productosInactivos }} productos inactivos</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Productos activos</span>
+      <strong>{{ resumen.productosActivos }}</strong>
+      <small>Disponibles para los demás módulos</small>
+    </article>
+
+    <article class="summary-card purple">
+      <span>Productos para venta</span>
+      <strong>{{ resumen.productosVenta }}</strong>
+      <small>Terminados, accesorios y kits</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Componentes</span>
+      <strong>{{ resumen.componentes }}</strong>
+      <small>Insumos utilizados por SafeStep</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscar-producto">Buscar producto</label>
+        <input
+          id="buscar-producto"
+          type="search"
+          placeholder="Nombre, SKU o descripción"
+          [(ngModel)]="buscar"
+          (keyup.enter)="cargarProductos()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="categoria-producto">Categoría</label>
+        <select
+          id="categoria-producto"
+          [(ngModel)]="categoriaFiltro"
+        >
+          <option value="">Todas</option>
+          @for (categoriaItem of categorias; track categoriaItem) {
+            <option [value]="categoriaItem">
+              {{ categoriaItem }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="estado-producto">Estado</label>
+        <select
+          id="estado-producto"
+          [(ngModel)]="estadoFiltro"
+        >
+          <option value="">Todos</option>
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarProductos()"
+        >
+          Filtrar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando productos...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar el módulo</strong>
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="cargarProductos()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (productos.length === 0) {
+      <div class="state-box">
+        <strong>No hay productos para mostrar</strong>
+        <p>Modifica los filtros o registra un nuevo producto.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Producto</th>
+              <th>Categoría</th>
+              <th>Precio / costo</th>
+              <th>Margen</th>
+              <th>Inventario</th>
+              <th>Ubicación</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (producto of productos; track producto.idProducto) {
+              <tr>
+                <td>
+                  <span class="sku">{{ producto.sku }}</span>
+                </td>
+
+                <td>
+                  <strong>{{ producto.nombre }}</strong>
+                  <small
+                    class="description-text"
+                    [title]="producto.descripcion ?? ''"
+                  >
+                    {{ producto.descripcion || 'Sin descripción' }}
+                  </small>
+                </td>
+
+                <td>{{ producto.categoria }}</td>
+
+                <td>
+                  <strong>
+                    {{ producto.precioVenta | currency: 'MXN' }}
+                  </strong>
+                  <small>
+                    Costo: {{ producto.costoUnitario | currency: 'MXN' }}
+                  </small>
+                </td>
+
+                <td>
+                  <strong
+                    class="money"
+                    [class.negative]="producto.margenUnitario < 0"
+                  >
+                    {{ producto.margenUnitario | currency: 'MXN' }}
+                  </strong>
+                  <small>{{ producto.porcentajeMargen }}%</small>
+                </td>
+
+                <td>
+                  <strong class="stock-number">
+                    {{ producto.stockActual }}
+                  </strong>
+                  <small>Mínimo: {{ producto.stockMinimo }}</small>
+                  <span
+                    class="stock-status"
+                    [class]="'stock-status ' + claseEstadoStock(producto)"
+                  >
+                    {{ producto.estadoStock }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="location-text"
+                    [title]="producto.ubicacion"
+                  >
+                    {{ producto.ubicacion }}
+                  </span>
+                </td>
+
+                <td>
+                  <span
+                    class="product-status"
+                    [class]="'product-status ' + claseEstadoProducto(producto)"
+                  >
+                    {{ producto.estado }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="action-button edit"
+                      (click)="abrirEditarProducto(producto)"
+                    >
+                      Editar
+                    </button>
+
+                    <button
+                      type="button"
+                      class="action-button"
+                      [class.deactivate]="producto.estado === 'Activo'"
+                      [class.activate]="producto.estado === 'Inactivo'"
+                      [disabled]="cambiandoEstadoId === producto.idProducto"
+                      (click)="cambiarEstadoProducto(producto)"
+                    >
+                      {{ etiquetaBotonEstado(producto) }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    (click)="cerrarFormulario()"
+  >
+    <section
+      class="modal modal-large"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-formulario-producto"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <p>Catálogo de productos</p>
+          <h3 id="titulo-formulario-producto">
+            {{ idProductoEdicion ? 'Editar producto' : 'Nuevo producto' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Cerrar formulario"
+          (click)="cerrarFormulario()"
+        >
+          ×
+        </button>
+      </div>
+
+      <form
+        class="product-form"
+        (submit)="guardarProducto(); $event.preventDefault()"
+      >
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="sku">SKU</label>
+            <input
+              id="sku"
+              type="text"
+              maxlength="30"
+              placeholder="Ej. SS-V3"
+              [(ngModel)]="sku"
+              name="sku"
+            />
+          </div>
+
+          <div class="form-field form-span-2">
+            <label for="nombre">Nombre</label>
+            <input
+              id="nombre"
+              type="text"
+              maxlength="120"
+              placeholder="Nombre del producto o componente"
+              [(ngModel)]="nombre"
+              name="nombre"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="categoria">Categoría</label>
+            <select
+              id="categoria"
+              [(ngModel)]="categoria"
+              name="categoria"
+              (change)="cambiarCategoria()"
+            >
+              @for (categoriaItem of categorias; track categoriaItem) {
+                <option [ngValue]="categoriaItem">
+                  {{ categoriaItem }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="estado">Estado</label>
+            <select
+              id="estado"
+              [(ngModel)]="estado"
+              name="estado"
+            >
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="precio-venta">Precio de venta</label>
+            <input
+              id="precio-venta"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="precioVenta"
+              name="precioVenta"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="costo-unitario">Costo unitario</label>
+            <input
+              id="costo-unitario"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="costoUnitario"
+              name="costoUnitario"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="stock-minimo">Stock mínimo</label>
+            <input
+              id="stock-minimo"
+              type="number"
+              min="0"
+              step="1"
+              [(ngModel)]="stockMinimo"
+              name="stockMinimo"
+            />
+          </div>
+
+          <div class="form-field form-span-2">
+            <label for="ubicacion">Ubicación</label>
+            <input
+              id="ubicacion"
+              type="text"
+              maxlength="100"
+              placeholder="Almacén o estante"
+              [(ngModel)]="ubicacion"
+              name="ubicacion"
+            />
+          </div>
+
+          <div class="form-field form-span-full">
+            <label for="descripcion">Descripción</label>
+            <textarea
+              id="descripcion"
+              rows="3"
+              placeholder="Descripción breve del producto"
+              [(ngModel)]="descripcion"
+              name="descripcion"
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="inventory-note">
+          <strong>Inventario inicial: 0 unidades.</strong>
+          <span>
+            Para aumentar las existencias usa una compra recibida o un ajuste de entrada en Inventario.
+          </span>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message">
+            {{ mensajeFormulario }}
+          </div>
+        }
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="secondary-button"
+            [disabled]="guardando"
+            (click)="cerrarFormulario()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="guardando"
+          >
+            {{ guardando ? 'Guardando...' : 'Guardar producto' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

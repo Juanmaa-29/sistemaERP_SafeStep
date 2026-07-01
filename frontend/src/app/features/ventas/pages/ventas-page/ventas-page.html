@@ -1,0 +1,306 @@
+<section class="ventas-page">
+  <div class="page-heading">
+    <div>
+      <p>Operaciones comerciales</p>
+      <h2>Ventas</h2>
+      <span>Consulta y registra ventas de productos SafeStep.</span>
+    </div>
+
+    <button class="primary-button" type="button" (click)="abrirNuevaVenta()">
+      + Nueva venta
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card">
+      <span>Ventas registradas</span>
+      <strong>{{ resumen.cantidadVentas }}</strong>
+      <small>Operaciones encontradas</small>
+    </article>
+
+    <article class="summary-card blue">
+      <span>Total vendido</span>
+      <strong>{{ formatearMoneda(resumen.montoVendido) }}</strong>
+      <small>Importe de ventas</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Total cobrado</span>
+      <strong>{{ formatearMoneda(resumen.totalCobrado) }}</strong>
+      <small>Pagos confirmados</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Pendiente por cobrar</span>
+      <strong>{{ formatearMoneda(resumen.totalPendiente) }}</strong>
+      <small>Ventas a crédito</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscarVenta">Buscar venta</label>
+        <input
+          id="buscarVenta"
+          type="text"
+          [(ngModel)]="buscar"
+          placeholder="ID o nombre del cliente"
+          (keyup.enter)="buscarVentas()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="estadoPago">Estado de pago</label>
+        <select id="estadoPago" [(ngModel)]="estadoPago">
+          <option value="">Todos</option>
+          <option value="Pagada">Pagada</option>
+          <option value="Pendiente">Pendiente</option>
+          <option value="Parcial">Parcial</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button class="secondary-button" type="button" (click)="buscarVentas()">
+          Buscar
+        </button>
+        <button class="ghost-button" type="button" (click)="limpiarFiltros()">
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando ventas...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar las ventas</strong>
+        <p>{{ error }}</p>
+        <button class="secondary-button" type="button" (click)="cargarModulo()">
+          Reintentar
+        </button>
+      </div>
+    } @else if (ventas.length === 0) {
+      <div class="state-box">
+        <strong>No hay ventas para mostrar</strong>
+        <p>Registra una venta o cambia los filtros.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Folio</th>
+              <th>Fecha</th>
+              <th>Cliente</th>
+              <th>Condición</th>
+              <th>Total</th>
+              <th>Pago</th>
+              <th>Saldo</th>
+              <th></th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (venta of ventas; track venta.idVenta) {
+              <tr>
+                <td class="folio">#{{ venta.idVenta }}</td>
+                <td>{{ venta.fechaVenta | date: 'dd/MM/yyyy HH:mm' }}</td>
+                <td>
+                  <strong>{{ venta.cliente.nombre }}</strong>
+                  <small>{{ venta.cliente.tipoCliente }}</small>
+                </td>
+                <td>{{ venta.condicionPago }}</td>
+                <td class="money">{{ venta.total | currency: 'MXN' }}</td>
+                <td>
+                  <span class="status" [class]="'status ' + claseEstado(venta.estadoPago)">
+                    {{ venta.estadoPago }}
+                  </span>
+                </td>
+                <td class="money">{{ venta.saldoPendiente | currency: 'MXN' }}</td>
+                <td>
+                  <button class="detail-button" type="button" (click)="verDetalle(venta)">
+                    Ver detalle
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div class="modal-backdrop" (click)="cerrarFormulario()">
+    <section class="modal modal-large" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span>Nueva operación</span>
+          <h3>Registrar venta</h3>
+        </div>
+        <button class="close-button" type="button" (click)="cerrarFormulario()">×</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="form-field field-wide">
+            <label for="cliente">Cliente</label>
+            <select id="cliente" [(ngModel)]="idCliente">
+              <option [ngValue]="null">Selecciona un cliente</option>
+              @for (cliente of catalogos.clientes; track cliente.idCliente) {
+                <option [ngValue]="cliente.idCliente">
+                  {{ cliente.nombre }} · {{ cliente.tipoCliente }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="condicion">Condición de pago</label>
+            <select id="condicion" [(ngModel)]="condicionPago">
+              <option value="Contado">Contado</option>
+              <option value="Credito">Crédito</option>
+            </select>
+          </div>
+
+          @if (condicionPago === 'Contado') {
+            <div class="form-field">
+              <label for="metodo">Método de pago</label>
+              <select id="metodo" [(ngModel)]="metodoPago">
+                <option value="Efectivo">Efectivo</option>
+                <option value="Tarjeta">Tarjeta</option>
+                <option value="Transferencia">Transferencia</option>
+              </select>
+            </div>
+          } @else {
+            <div class="form-field">
+              <label for="vencimiento">Fecha de vencimiento</label>
+              <input id="vencimiento" type="date" [(ngModel)]="fechaVencimiento" />
+            </div>
+          }
+        </div>
+
+        <div class="product-builder">
+          <div class="form-field product-select">
+            <label for="producto">Producto</label>
+            <select id="producto" [(ngModel)]="idProducto">
+              <option [ngValue]="null">Selecciona un producto</option>
+              @for (producto of catalogos.productos; track producto.idProducto) {
+                <option [ngValue]="producto.idProducto">
+                  {{ producto.nombre }} · {{ formatearMoneda(producto.precioVenta) }} · Stock {{ producto.stockActual }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field quantity-field">
+            <label for="cantidad">Cantidad</label>
+            <input id="cantidad" type="number" min="1" [(ngModel)]="cantidadProducto" />
+          </div>
+
+          <button class="secondary-button add-button" type="button" (click)="agregarProducto()">
+            Agregar
+          </button>
+        </div>
+
+        <div class="sale-lines">
+          @if (lineas.length === 0) {
+            <div class="empty-lines">Todavía no has agregado productos.</div>
+          } @else {
+            @for (linea of lineas; track linea.producto.idProducto) {
+              <div class="sale-line">
+                <div>
+                  <strong>{{ linea.producto.nombre }}</strong>
+                  <span>{{ linea.producto.sku }} · {{ formatearMoneda(linea.producto.precioVenta) }} c/u</span>
+                </div>
+                <span>{{ linea.cantidad }} unidades</span>
+                <strong>{{ formatearMoneda(linea.subtotal) }}</strong>
+                <button type="button" (click)="eliminarLinea(linea.producto.idProducto)">Eliminar</button>
+              </div>
+            }
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="observaciones">Observaciones</label>
+          <textarea
+            id="observaciones"
+            rows="3"
+            maxlength="255"
+            [(ngModel)]="observaciones"
+            placeholder="Información adicional de la venta"
+          ></textarea>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message">{{ mensajeFormulario }}</div>
+        }
+
+        <div class="sale-total">
+          <span>Total de la venta</span>
+          <strong>{{ formatearMoneda(totalFormulario()) }}</strong>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="ghost-button" type="button" [disabled]="guardando" (click)="cerrarFormulario()">
+          Cancelar
+        </button>
+        <button class="primary-button" type="button" [disabled]="guardando" (click)="guardarVenta()">
+          {{ guardando ? 'Guardando...' : 'Registrar venta' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+
+@if (mostrarDetalle && ventaSeleccionada) {
+  <div class="modal-backdrop" (click)="cerrarDetalle()">
+    <section class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span>Detalle de operación</span>
+          <h3>Venta #{{ ventaSeleccionada.idVenta }}</h3>
+        </div>
+        <button class="close-button" type="button" (click)="cerrarDetalle()">×</button>
+      </div>
+
+      <div class="modal-body detail-content">
+        <div class="detail-grid">
+          <div><span>Cliente</span><strong>{{ ventaSeleccionada.cliente.nombre }}</strong></div>
+          <div><span>Fecha</span><strong>{{ ventaSeleccionada.fechaVenta | date: 'dd/MM/yyyy HH:mm' }}</strong></div>
+          <div><span>Condición</span><strong>{{ ventaSeleccionada.condicionPago }}</strong></div>
+          <div><span>Método</span><strong>{{ ventaSeleccionada.metodoPago || 'Pendiente' }}</strong></div>
+          <div><span>Estado de pago</span><strong>{{ ventaSeleccionada.estadoPago }}</strong></div>
+          <div><span>Saldo pendiente</span><strong>{{ ventaSeleccionada.saldoPendiente | currency: 'MXN' }}</strong></div>
+        </div>
+
+        <div class="detail-products">
+          @for (detalle of ventaSeleccionada.detalles; track detalle.idDetalleVenta) {
+            <div>
+              <span>{{ detalle.cantidad }} × {{ detalle.producto }}</span>
+              <strong>{{ detalle.subtotal | currency: 'MXN' }}</strong>
+            </div>
+          }
+        </div>
+
+        @if (ventaSeleccionada.observaciones) {
+          <div class="observations">
+            <span>Observaciones</span>
+            <p>{{ ventaSeleccionada.observaciones }}</p>
+          </div>
+        }
+
+        <div class="sale-total">
+          <span>Total</span>
+          <strong>{{ ventaSeleccionada.total | currency: 'MXN' }}</strong>
+        </div>
+      </div>
+    </section>
+  </div>
+}

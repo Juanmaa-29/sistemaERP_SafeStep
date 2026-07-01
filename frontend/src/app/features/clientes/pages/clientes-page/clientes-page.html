@@ -1,0 +1,348 @@
+<section class="clientes-page">
+  <div class="page-heading">
+    <div>
+      <p>Directorio comercial</p>
+      <h2>Clientes</h2>
+      <span>Registra y consulta a las personas e instituciones que compran SafeStep.</span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevoCliente()"
+    >
+      + Nuevo cliente
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Total de clientes</span>
+      <strong>{{ resumen.totalClientes }}</strong>
+      <small>{{ resumen.clientesInactivos }} inactivos</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Clientes activos</span>
+      <strong>{{ resumen.clientesActivos }}</strong>
+      <small>Disponibles para nuevas ventas</small>
+    </article>
+
+    <article class="summary-card purple">
+      <span>Familiares</span>
+      <strong>{{ resumen.familiares }}</strong>
+      <small>Clientes particulares</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Instituciones</span>
+      <strong>{{ resumen.instituciones }}</strong>
+      <small>Residencias, clínicas y hogares</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscar-cliente">Buscar cliente</label>
+        <input
+          id="buscar-cliente"
+          type="search"
+          placeholder="Nombre, correo, teléfono o ciudad"
+          [(ngModel)]="buscar"
+          (keyup.enter)="cargarClientes()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="tipo-cliente">Tipo</label>
+        <select id="tipo-cliente" [(ngModel)]="tipoFiltro">
+          <option value="">Todos</option>
+          @for (tipo of tiposCliente; track tipo) {
+            <option [value]="tipo">{{ tipo }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="estado-cliente">Estado</label>
+        <select id="estado-cliente" [(ngModel)]="estadoFiltro">
+          <option value="">Todos</option>
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarClientes()"
+        >
+          Filtrar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando clientes...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar el módulo</strong>
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="cargarClientes()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (clientes.length === 0) {
+      <div class="state-box">
+        <strong>No hay clientes para mostrar</strong>
+        <p>Modifica los filtros o registra un nuevo cliente.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>Contacto</th>
+              <th>Tipo / ciudad</th>
+              <th>Ventas</th>
+              <!-- <th>Soporte</th> -->
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (cliente of clientes; track cliente.idCliente) {
+              <tr>
+                <td>
+                  <strong>{{ cliente.nombre }}</strong>
+                  <small>
+                    Registrado: {{ cliente.fechaRegistro | date: 'dd/MM/yyyy':'UTC' }}
+                  </small>
+                </td>
+
+                <td>
+                  <span>{{ cliente.telefono || 'Sin teléfono' }}</span>
+                  <small>{{ cliente.correo || 'Sin correo' }}</small>
+                </td>
+
+                <td>
+                  <strong>{{ cliente.tipoCliente }}</strong>
+                  <small>{{ cliente.ciudad || 'Sin ciudad' }}</small>
+                </td>
+
+                <td>
+                  <strong>{{ cliente.totalComprado | currency: 'MXN' }}</strong>
+                  <small>{{ cliente.ventasRealizadas }} ventas confirmadas</small>
+                </td>
+                <!--
+                <td>
+                  <strong>{{ cliente.incidencias }}</strong>
+                  <small>incidencias registradas</small>
+                </td>
+                -->
+
+
+                <td>
+                  <span
+                    class="client-status"
+                    [class]="'client-status ' + claseEstado(cliente)"
+                  >
+                    {{ cliente.estado }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="action-button edit"
+                      (click)="abrirEditarCliente(cliente)"
+                    >
+                      Editar
+                    </button>
+
+                    <button
+                      type="button"
+                      class="action-button"
+                      [class.deactivate]="cliente.estado === 'Activo'"
+                      [class.activate]="cliente.estado === 'Inactivo'"
+                      [disabled]="cambiandoEstadoId === cliente.idCliente"
+                      (click)="cambiarEstadoCliente(cliente)"
+                    >
+                      {{ etiquetaBotonEstado(cliente) }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    (click)="cerrarFormulario()"
+  >
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-formulario-cliente"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <p>Directorio de clientes</p>
+          <h3 id="titulo-formulario-cliente">
+            {{ idClienteEdicion ? 'Editar cliente' : 'Nuevo cliente' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Cerrar formulario"
+          (click)="cerrarFormulario()"
+        >
+          ×
+        </button>
+      </div>
+
+      <form
+        class="client-form"
+        (submit)="guardarCliente(); $event.preventDefault()"
+      >
+        <div class="form-grid">
+          <div class="form-field form-field-wide">
+            <label for="nombre-cliente">Nombre *</label>
+            <input
+              id="nombre-cliente"
+              type="text"
+              maxlength="120"
+              [(ngModel)]="nombre"
+              name="nombre"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="tipo-nuevo-cliente">Tipo *</label>
+            <select
+              id="tipo-nuevo-cliente"
+              [(ngModel)]="tipoCliente"
+              name="tipoCliente"
+            >
+              @for (tipo of tiposCliente; track tipo) {
+                <option [value]="tipo">{{ tipo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="estado-nuevo-cliente">Estado *</label>
+            <select
+              id="estado-nuevo-cliente"
+              [(ngModel)]="estado"
+              name="estado"
+            >
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="telefono-cliente">Teléfono</label>
+            <input
+              id="telefono-cliente"
+              type="tel"
+              maxlength="20"
+              [(ngModel)]="telefono"
+              name="telefono"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="correo-cliente">Correo</label>
+            <input
+              id="correo-cliente"
+              type="email"
+              maxlength="120"
+              [(ngModel)]="correo"
+              name="correo"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="ciudad-cliente">Ciudad</label>
+            <input
+              id="ciudad-cliente"
+              type="text"
+              maxlength="80"
+              [(ngModel)]="ciudad"
+              name="ciudad"
+            />
+          </div>
+
+          <div class="form-field form-field-wide">
+            <label for="direccion-cliente">Dirección</label>
+            <input
+              id="direccion-cliente"
+              type="text"
+              maxlength="180"
+              [(ngModel)]="direccion"
+              name="direccion"
+            />
+          </div>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message error">
+            {{ mensajeFormulario }}
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="cerrarFormulario()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="guardando"
+          >
+            {{ guardando ? 'Guardando...' : 'Guardar cliente' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

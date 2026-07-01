@@ -1,0 +1,23 @@
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-icon">S</div>
+
+    <div>
+      <strong>SafeStep</strong>
+      <span>ERP</span>
+    </div>
+  </div>
+
+  <nav class="navigation">
+    @for (item of menuItems; track item.route) {
+      <a
+        class="nav-item"
+        [routerLink]="item.route"
+        routerLinkActive="active"
+      >
+        <span class="nav-icon">{{ item.icon }}</span>
+        <span>{{ item.label }}</span>
+      </a>
+    }
+  </nav>
+</aside>

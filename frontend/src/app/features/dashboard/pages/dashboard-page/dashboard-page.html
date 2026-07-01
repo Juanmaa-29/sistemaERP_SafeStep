@@ -1,0 +1,50 @@
+<section class="dashboard">
+  <div class="page-heading">
+    <div>
+      <p>Resumen general de la empresa</p>
+      <h2>Dashboard</h2>
+    </div>
+
+   
+  </div>
+
+  @if (cargando) {
+    <div class="state-card">
+      <div class="spinner"></div>
+      <p>Cargando información del ERP...</p>
+    </div>
+  } @else if (error) {
+    <div class="state-card error">
+      <strong>No fue posible cargar el dashboard</strong>
+      <p>{{ error }}</p>
+
+      <button
+        type="button"
+        (click)="cargarDashboard()"
+      >
+        Reintentar
+      </button>
+    </div>
+  } @else {
+    <div class="kpi-grid">
+      @for (
+        card of obtenerTarjetas();
+        track card.title
+      ) {
+        <app-kpi-card
+          [title]="card.title"
+          [value]="card.value"
+          [subtitle]="card.subtitle"
+          [icon]="card.icon"
+          [variant]="card.variant"
+        />
+      }
+    </div>
+
+   @if (graficas) {
+  <app-dashboard-charts
+    [data]="graficas"
+  />
+}
+  }
+</section>

@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model clientes {
+  id_cliente          Int                   @id @default(autoincrement()) @db.UnsignedInt
+  nombre              String                @db.VarChar(120)
+  telefono            String?               @db.VarChar(20)
+  correo              String?               @unique(map: "uk_clientes_correo") @db.VarChar(120)
+  direccion           String?               @db.VarChar(180)
+  ciudad              String?               @db.VarChar(80)
+  tipo_cliente        String                @default("Familiar") @db.VarChar(20)
+  fecha_registro      DateTime              @default(dbgenerated("(curdate())")) @db.Date
+  estado              String                @default("Activo") @db.VarChar(20)
+  incidencias_soporte incidencias_soporte[]
+  ventas              ventas[]
+
+  @@index([nombre], map: "idx_clientes_nombre")
+  @@index([tipo_cliente, estado], map: "idx_clientes_tipo_estado")
+}
+
+model compras {
+  id_compra       Int               @id @default(autoincrement()) @db.UnsignedInt
+  id_proveedor    Int               @db.UnsignedInt
+  fecha_compra    DateTime          @default(now()) @db.DateTime(0)
+  fecha_recepcion DateTime?         @db.DateTime(0)
+  total           Decimal           @default(0.00) @db.Decimal(12, 2)
+  estado          String            @default("Pendiente") @db.VarChar(20)
+  observaciones   String?           @db.VarChar(255)
+  proveedores     proveedores       @relation(fields: [id_proveedor], references: [id_proveedor], map: "compras_ibfk_1")
+  detalle_compras detalle_compras[]
+
+  @@index([estado], map: "idx_compras_estado")
+  @@index([fecha_compra], map: "idx_compras_fecha")
+  @@index([id_proveedor], map: "idx_compras_proveedor")
+}
+
+model detalle_compras {
+  id_detalle_compra Int       @id @default(autoincrement()) @db.UnsignedInt
+  id_compra         Int       @db.UnsignedInt
+  id_producto       Int       @db.UnsignedInt
+  cantidad          Int       @db.UnsignedInt
+  costo_unitario    Decimal   @db.Decimal(12, 2)
+  subtotal          Decimal   @db.Decimal(12, 2)
+  compras           compras   @relation(fields: [id_compra], references: [id_compra], onDelete: Cascade, map: "detalle_compras_ibfk_1")
+  productos         productos @relation(fields: [id_producto], references: [id_producto], map: "detalle_compras_ibfk_2")
+
+  @@unique([id_compra, id_producto], map: "uk_detalle_compra_producto")
+  @@index([id_producto], map: "idx_detalle_compras_producto")
+}
+
+model detalle_ventas {
+  id_detalle_venta Int       @id @default(autoincrement()) @db.UnsignedInt
+  id_venta         Int       @db.UnsignedInt
+  id_producto      Int       @db.UnsignedInt
+  cantidad         Int       @db.UnsignedInt
+  precio_unitario  Decimal   @db.Decimal(12, 2)
+  subtotal         Decimal   @db.Decimal(12, 2)
+  productos        productos @relation(fields: [id_producto], references: [id_producto], map: "detalle_ventas_ibfk_2")
+  ventas           ventas    @relation(fields: [id_venta], references: [id_venta], onDelete: Cascade, map: "detalle_ventas_ibfk_1")
+
+  @@unique([id_venta, id_producto], map: "uk_detalle_venta_producto")
+  @@index([id_producto], map: "idx_detalle_ventas_producto")
+}
+
+model empleados {
+  id_empleado         Int                   @id @default(autoincrement()) @db.UnsignedInt
+  nombre              String                @db.VarChar(120)
+  puesto              String                @db.VarChar(80)
+  departamento        String                @db.VarChar(80)
+  telefono            String?               @db.VarChar(20)
+  correo              String?               @unique(map: "uk_empleados_correo") @db.VarChar(120)
+  salario             Decimal               @default(0.00) @db.Decimal(12, 2)
+  fecha_ingreso       DateTime              @db.Date
+  estado              String                @default("Activo") @db.VarChar(20)
+  incidencias_soporte incidencias_soporte[]
+
+  @@index([departamento], map: "idx_empleados_departamento")
+  @@index([estado], map: "idx_empleados_estado")
+}
+
+model incidencias_soporte {
+  id_incidencia        Int        @id @default(autoincrement()) @db.UnsignedInt
+  id_cliente           Int        @db.UnsignedInt
+  id_producto          Int?       @db.UnsignedInt
+  id_empleado_asignado Int?       @db.UnsignedInt
+  fecha_reporte        DateTime   @default(now()) @db.DateTime(0)
+  fecha_resolucion     DateTime?  @db.DateTime(0)
+  descripcion          String     @db.Text
+  prioridad            String     @default("Media") @db.VarChar(20)
+  estado               String     @default("Abierta") @db.VarChar(20)
+  resolucion           String?    @db.Text
+  clientes             clientes   @relation(fields: [id_cliente], references: [id_cliente], map: "incidencias_soporte_ibfk_1")
+  empleados            empleados? @relation(fields: [id_empleado_asignado], references: [id_empleado], map: "fk_incidencias_empleado")
+  productos            productos? @relation(fields: [id_producto], references: [id_producto], map: "incidencias_soporte_ibfk_2")
+
+  @@index([id_cliente], map: "idx_incidencias_cliente")
+  @@index([id_empleado_asignado], map: "idx_incidencias_empleado")
+  @@index([estado, prioridad], map: "idx_incidencias_estado_prioridad")
+  @@index([fecha_reporte], map: "idx_incidencias_fecha")
+  @@index([id_producto], map: "idx_incidencias_producto")
+}
+
+model inventario {
+  id_inventario        Int       @id @default(autoincrement()) @db.UnsignedInt
+  id_producto          Int       @unique(map: "uk_inventario_producto") @db.UnsignedInt
+  stock_actual         Int       @default(0) @db.UnsignedInt
+  ubicacion            String?   @db.VarChar(100)
+  ultima_actualizacion DateTime  @default(now()) @db.DateTime(0)
+  productos            productos @relation(fields: [id_producto], references: [id_producto], map: "inventario_ibfk_1")
+
+  @@index([stock_actual], map: "idx_inventario_stock")
+}
+
+model movimientos_inventario {
+  id_movimiento    Int       @id @default(autoincrement()) @db.UnsignedInt
+  id_producto      Int       @db.UnsignedInt
+  tipo_movimiento  String    @db.VarChar(20)
+  cantidad         Int       @db.UnsignedInt
+  fecha_movimiento DateTime  @default(now()) @db.DateTime(0)
+  motivo           String    @db.VarChar(180)
+  referencia_tipo  String?   @db.VarChar(30)
+  referencia_id    Int?      @db.UnsignedInt
+  productos        productos @relation(fields: [id_producto], references: [id_producto], map: "movimientos_inventario_ibfk_1")
+
+  @@index([id_producto, fecha_movimiento], map: "idx_movimientos_producto_fecha")
+  @@index([referencia_tipo, referencia_id], map: "idx_movimientos_referencia")
+}
+
+model pagos {
+  id_pago     Int      @id @default(autoincrement()) @db.UnsignedInt
+  id_venta    Int      @db.UnsignedInt
+  fecha_pago  DateTime @default(now()) @db.DateTime(0)
+  monto       Decimal  @db.Decimal(12, 2)
+  metodo_pago String   @db.VarChar(30)
+  referencia  String?  @db.VarChar(100)
+  estado      String   @default("Confirmado") @db.VarChar(20)
+  ventas      ventas   @relation(fields: [id_venta], references: [id_venta], map: "pagos_ibfk_1")
+
+  @@index([fecha_pago, estado], map: "idx_pagos_fecha_estado")
+  @@index([id_venta], map: "idx_pagos_venta")
+}
+
+model productos {
+  id_producto            Int                      @id @default(autoincrement()) @db.UnsignedInt
+  sku                    String                   @unique(map: "uk_productos_sku") @db.VarChar(30)
+  nombre                 String                   @db.VarChar(120)
+  descripcion            String?                  @db.Text
+  categoria              String                   @db.VarChar(30)
+  precio_venta           Decimal                  @default(0.00) @db.Decimal(12, 2)
+  costo_unitario         Decimal                  @default(0.00) @db.Decimal(12, 2)
+  stock_minimo           Int                      @default(0) @db.UnsignedInt
+  estado                 String                   @default("Activo") @db.VarChar(20)
+  detalle_compras        detalle_compras[]
+  detalle_ventas         detalle_ventas[]
+  incidencias_soporte    incidencias_soporte[]
+  inventario             inventario?
+  movimientos_inventario movimientos_inventario[]
+
+  @@index([categoria, estado], map: "idx_productos_categoria_estado")
+  @@index([nombre], map: "idx_productos_nombre")
+}
+
+model proveedores {
+  id_proveedor          Int       @id @default(autoincrement()) @db.UnsignedInt
+  nombre                String    @db.VarChar(120)
+  telefono              String?   @db.VarChar(20)
+  correo                String?   @unique(map: "uk_proveedores_correo") @db.VarChar(120)
+  direccion             String?   @db.VarChar(180)
+  ciudad                String?   @db.VarChar(80)
+  producto_suministrado String?   @db.VarChar(150)
+  estado                String    @default("Activo") @db.VarChar(20)
+  compras               compras[]
+
+  @@index([estado], map: "idx_proveedores_estado")
+  @@index([nombre], map: "idx_proveedores_nombre")
+}
+
+model ventas {
+  id_venta          Int              @id @default(autoincrement()) @db.UnsignedInt
+  id_cliente        Int              @db.UnsignedInt
+  fecha_venta       DateTime         @default(now()) @db.DateTime(0)
+  total             Decimal          @default(0.00) @db.Decimal(12, 2)
+  condicion_pago    String           @default("Contado") @db.VarChar(20)
+  metodo_pago       String?          @db.VarChar(30)
+  estado_venta      String           @default("Confirmada") @db.VarChar(20)
+  estado_pago       String           @default("Pendiente") @db.VarChar(20)
+  fecha_vencimiento DateTime?        @db.Date
+  observaciones     String?          @db.VarChar(255)
+  detalle_ventas    detalle_ventas[]
+  pagos             pagos[]
+  clientes          clientes         @relation(fields: [id_cliente], references: [id_cliente], map: "ventas_ibfk_1")
+
+  @@index([id_cliente], map: "idx_ventas_cliente")
+  @@index([estado_venta, estado_pago], map: "idx_ventas_estados")
+  @@index([fecha_venta], map: "idx_ventas_fecha")
+}
+
+model movimientos_caja {
+  id_movimiento_caja Int      @id @default(autoincrement()) @db.UnsignedInt
+  tipo               String   @db.VarChar(20)
+  concepto           String   @db.VarChar(180)
+  monto              Decimal  @db.Decimal(12, 2)
+  metodo_pago        String   @db.VarChar(30)
+  fecha_movimiento   DateTime @default(now()) @db.DateTime(0)
+  referencia_tipo    String?  @db.VarChar(30)
+  referencia_id      Int?     @db.UnsignedInt
+  estado             String   @default("Confirmado") @db.VarChar(20)
+
+  @@index([estado], map: "idx_caja_estado")
+  @@index([fecha_movimiento, tipo], map: "idx_caja_fecha_tipo")
+  @@index([referencia_tipo, referencia_id], map: "idx_caja_referencia")
+}

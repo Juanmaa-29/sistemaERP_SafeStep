@@ -1,0 +1,328 @@
+<section class="proveedores-page">
+  <div class="page-heading">
+    <div>
+      <p>Abastecimiento</p>
+      <h2>Proveedores</h2>
+      <span>Administra los contactos que suministran productos y componentes.</span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevoProveedor()"
+    >
+      + Nuevo proveedor
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Total de proveedores</span>
+      <strong>{{ resumen.totalProveedores }}</strong>
+      <small>{{ resumen.proveedoresInactivos }} inactivos</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Proveedores activos</span>
+      <strong>{{ resumen.proveedoresActivos }}</strong>
+      <small>Disponibles para nuevas compras</small>
+    </article>
+
+    <article class="summary-card purple">
+      <span>Con compras</span>
+      <strong>{{ resumen.proveedoresConCompras }}</strong>
+      <small>Ya tienen historial registrado</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Total comprado</span>
+      <strong>{{ resumen.montoComprado | currency: 'MXN' }}</strong>
+      <small>Compras no canceladas</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscar-proveedor">Buscar proveedor</label>
+        <input
+          id="buscar-proveedor"
+          type="search"
+          placeholder="Nombre, contacto, ciudad o producto"
+          [(ngModel)]="buscar"
+          (keyup.enter)="cargarProveedores()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="estado-proveedor">Estado</label>
+        <select id="estado-proveedor" [(ngModel)]="estadoFiltro">
+          <option value="">Todos</option>
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarProveedores()"
+        >
+          Filtrar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando proveedores...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar el módulo</strong>
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="cargarProveedores()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (proveedores.length === 0) {
+      <div class="state-box">
+        <strong>No hay proveedores para mostrar</strong>
+        <p>Modifica los filtros o registra un nuevo proveedor.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Proveedor</th>
+              <th>Contacto</th>
+              <th>Suministro</th>
+              <th>Compras</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (proveedor of proveedores; track proveedor.idProveedor) {
+              <tr>
+                <td>
+                  <strong>{{ proveedor.nombre }}</strong>
+                  <small>{{ proveedor.ciudad || 'Sin ciudad' }}</small>
+                </td>
+
+                <td>
+                  <span>{{ proveedor.telefono || 'Sin teléfono' }}</span>
+                  <small>{{ proveedor.correo || 'Sin correo' }}</small>
+                </td>
+
+                <td>
+                  <strong>
+                    {{ proveedor.productoSuministrado || 'No especificado' }}
+                  </strong>
+                  <small>{{ proveedor.direccion || 'Sin dirección' }}</small>
+                </td>
+
+                <td>
+                  <strong>{{ proveedor.totalComprado | currency: 'MXN' }}</strong>
+                  <small>{{ proveedor.comprasRealizadas }} compras</small>
+                </td>
+
+                <td>
+                  <span
+                    class="provider-status"
+                    [class]="'provider-status ' + claseEstado(proveedor)"
+                  >
+                    {{ proveedor.estado }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="action-button edit"
+                      (click)="abrirEditarProveedor(proveedor)"
+                    >
+                      Editar
+                    </button>
+
+                    <button
+                      type="button"
+                      class="action-button"
+                      [class.deactivate]="proveedor.estado === 'Activo'"
+                      [class.activate]="proveedor.estado === 'Inactivo'"
+                      [disabled]="cambiandoEstadoId === proveedor.idProveedor"
+                      (click)="cambiarEstadoProveedor(proveedor)"
+                    >
+                      {{ etiquetaBotonEstado(proveedor) }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div
+    class="modal-backdrop"
+    role="presentation"
+    (click)="cerrarFormulario()"
+  >
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="titulo-formulario-proveedor"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <p>Directorio de proveedores</p>
+          <h3 id="titulo-formulario-proveedor">
+            {{ idProveedorEdicion ? 'Editar proveedor' : 'Nuevo proveedor' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Cerrar formulario"
+          (click)="cerrarFormulario()"
+        >
+          ×
+        </button>
+      </div>
+
+      <form
+        class="provider-form"
+        (submit)="guardarProveedor(); $event.preventDefault()"
+      >
+        <div class="form-grid">
+          <div class="form-field form-field-wide">
+            <label for="nombre-proveedor">Nombre *</label>
+            <input
+              id="nombre-proveedor"
+              type="text"
+              maxlength="120"
+              [(ngModel)]="nombre"
+              name="nombre"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="estado-nuevo-proveedor">Estado *</label>
+            <select
+              id="estado-nuevo-proveedor"
+              [(ngModel)]="estado"
+              name="estado"
+            >
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="producto-proveedor">Producto suministrado</label>
+            <input
+              id="producto-proveedor"
+              type="text"
+              maxlength="150"
+              [(ngModel)]="productoSuministrado"
+              name="productoSuministrado"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="telefono-proveedor">Teléfono</label>
+            <input
+              id="telefono-proveedor"
+              type="tel"
+              maxlength="20"
+              [(ngModel)]="telefono"
+              name="telefono"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="correo-proveedor">Correo</label>
+            <input
+              id="correo-proveedor"
+              type="email"
+              maxlength="120"
+              [(ngModel)]="correo"
+              name="correo"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="ciudad-proveedor">Ciudad</label>
+            <input
+              id="ciudad-proveedor"
+              type="text"
+              maxlength="80"
+              [(ngModel)]="ciudad"
+              name="ciudad"
+            />
+          </div>
+
+          <div class="form-field form-field-wide">
+            <label for="direccion-proveedor">Dirección</label>
+            <input
+              id="direccion-proveedor"
+              type="text"
+              maxlength="180"
+              [(ngModel)]="direccion"
+              name="direccion"
+            />
+          </div>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message error">
+            {{ mensajeFormulario }}
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="cerrarFormulario()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="guardando"
+          >
+            {{ guardando ? 'Guardando...' : 'Guardar proveedor' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

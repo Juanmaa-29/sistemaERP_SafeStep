@@ -1,0 +1,357 @@
+<section class="empleados-page">
+  <div class="page-heading">
+    <div>
+      <p>Gestión del personal</p>
+      <h2>Empleados</h2>
+      <span>Consulta y administra los datos básicos del equipo.</span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevoEmpleado()"
+    >
+      + Nuevo empleado
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Total empleados</span>
+      <strong>{{ resumen.totalEmpleados }}</strong>
+      <small>Personal registrado</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Empleados activos</span>
+      <strong>{{ resumen.empleadosActivos }}</strong>
+      <small>{{ resumen.empleadosInactivos }} inactivos</small>
+    </article>
+
+    <article class="summary-card purple">
+      <span>Departamentos</span>
+      <strong>{{ resumen.departamentos }}</strong>
+      <small>Áreas registradas</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Nómina mensual</span>
+      <strong>{{ formatearMoneda(resumen.nominaMensual) }}</strong>
+      <small>Solo empleados activos</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscar-empleado">Buscar</label>
+        <input
+          id="buscar-empleado"
+          type="search"
+          placeholder="Nombre, puesto, correo..."
+          [(ngModel)]="buscar"
+          (keyup.enter)="cargarEmpleados()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="departamento-filtro">Departamento</label>
+        <select
+          id="departamento-filtro"
+          [(ngModel)]="departamentoFiltro"
+        >
+          <option value="">Todos</option>
+          @for (departamento of departamentos; track departamento) {
+            <option [value]="departamento">
+              {{ departamento }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="estado-filtro">Estado</label>
+        <select
+          id="estado-filtro"
+          [(ngModel)]="estadoFiltro"
+        >
+          <option value="">Todos</option>
+          <option value="Activo">Activo</option>
+          <option value="Inactivo">Inactivo</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarEmpleados()"
+        >
+          Aplicar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando empleados...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar los empleados</strong>
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarEmpleados()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (empleados.length === 0) {
+      <div class="state-box">
+        <strong>No se encontraron empleados</strong>
+        <p>Modifica los filtros o registra uno nuevo.</p>
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Empleado</th>
+              <th>Puesto</th>
+              <th>Contacto</th>
+              <th>Ingreso</th>
+              <th>Salario</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (empleado of empleados; track empleado.idEmpleado) {
+              <tr>
+                <td>
+                  <strong>{{ empleado.nombre }}</strong>
+                  <small>#{{ empleado.idEmpleado }}</small>
+                </td>
+
+                <td>
+                  <strong>{{ empleado.puesto }}</strong>
+                  <small>{{ empleado.departamento }}</small>
+                </td>
+
+                <td>
+                  <strong>{{ empleado.correo || 'Sin correo' }}</strong>
+                  <small>{{ empleado.telefono || 'Sin teléfono' }}</small>
+                </td>
+
+                <td>
+                  {{ empleado.fechaIngreso | date: 'dd/MM/yyyy' }}
+                </td>
+
+                <td>
+                  {{ formatearMoneda(empleado.salario) }}
+                </td>
+
+                <td>
+                  <span
+                    class="employee-status"
+                    [class]="'employee-status ' + claseEstado(empleado)"
+                  >
+                    {{ empleado.estado }}
+                  </span>
+                </td>
+
+                <td>
+                  <div class="row-actions">
+                    <button
+                      type="button"
+                      class="action-button edit"
+                      (click)="abrirEditarEmpleado(empleado)"
+                    >
+                      Editar
+                    </button>
+
+                    <button
+                      type="button"
+                      class="action-button"
+                      [class.activate]="empleado.estado === 'Inactivo'"
+                      [class.deactivate]="empleado.estado === 'Activo'"
+                      [disabled]="cambiandoEstadoId === empleado.idEmpleado"
+                      (click)="cambiarEstadoEmpleado(empleado)"
+                    >
+                      {{ etiquetaBotonEstado(empleado) }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</section>
+
+@if (mostrarFormulario) {
+  <div class="modal-backdrop" (click)="cerrarFormulario()">
+    <section class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <p>Información básica</p>
+          <h3>
+            {{ idEmpleadoEdicion ? 'Editar empleado' : 'Nuevo empleado' }}
+          </h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          aria-label="Cerrar"
+          (click)="cerrarFormulario()"
+        >
+          ×
+        </button>
+      </div>
+
+      <form class="employee-form" (ngSubmit)="guardarEmpleado()">
+        <div class="form-grid">
+          <div class="form-field form-field-wide">
+            <label for="nombre-empleado">Nombre completo *</label>
+            <input
+              id="nombre-empleado"
+              type="text"
+              maxlength="120"
+              [(ngModel)]="nombre"
+              name="nombre"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="puesto-empleado">Puesto *</label>
+            <input
+              id="puesto-empleado"
+              type="text"
+              maxlength="80"
+              [(ngModel)]="puesto"
+              name="puesto"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="departamento-empleado">Departamento *</label>
+            <input
+              id="departamento-empleado"
+              type="text"
+              maxlength="80"
+              list="departamentos-empleados"
+              [(ngModel)]="departamento"
+              name="departamento"
+              required
+            />
+
+            <datalist id="departamentos-empleados">
+              @for (item of departamentos; track item) {
+                <option [value]="item"></option>
+              }
+            </datalist>
+          </div>
+
+          <div class="form-field">
+            <label for="fecha-ingreso-empleado">Fecha de ingreso *</label>
+            <input
+              id="fecha-ingreso-empleado"
+              type="date"
+              [(ngModel)]="fechaIngreso"
+              name="fechaIngreso"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="salario-empleado">Salario mensual *</label>
+            <input
+              id="salario-empleado"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="salario"
+              name="salario"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="telefono-empleado">Teléfono</label>
+            <input
+              id="telefono-empleado"
+              type="tel"
+              maxlength="20"
+              [(ngModel)]="telefono"
+              name="telefono"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="correo-empleado">Correo</label>
+            <input
+              id="correo-empleado"
+              type="email"
+              maxlength="120"
+              [(ngModel)]="correo"
+              name="correo"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="estado-empleado">Estado *</label>
+            <select
+              id="estado-empleado"
+              [(ngModel)]="estado"
+              name="estado"
+            >
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message error">
+            {{ mensajeFormulario }}
+          </div>
+        }
+
+        <div class="modal-actions">
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="cerrarFormulario()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            class="primary-button"
+            [disabled]="guardando"
+          >
+            {{ guardando ? 'Guardando...' : 'Guardar empleado' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

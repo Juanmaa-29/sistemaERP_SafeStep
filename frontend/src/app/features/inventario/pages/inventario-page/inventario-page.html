@@ -1,0 +1,486 @@
+<section class="inventario-page">
+  <div class="page-heading">
+    <div>
+      <p>Control de existencias</p>
+      <h2>Inventario</h2>
+      <span>
+        Consulta el stock, revisa movimientos y registra ajustes manuales.
+      </span>
+    </div>
+
+    <button
+      type="button"
+      class="primary-button"
+      (click)="abrirNuevoAjuste()"
+    >
+      + Nuevo ajuste
+    </button>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card blue">
+      <span>Productos controlados</span>
+      <strong>{{ resumen.productosControlados }}</strong>
+      <small>Productos activos con seguimiento</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Unidades disponibles</span>
+      <strong>{{ resumen.unidadesTotales }}</strong>
+      <small>Suma de existencias actuales</small>
+    </article>
+
+    <article class="summary-card purple">
+      <span>Valor del inventario</span>
+      <strong>{{ resumen.valorInventario | currency: 'MXN' }}</strong>
+      <small>Calculado con el costo unitario</small>
+    </article>
+
+    <article
+      class="summary-card"
+      [class.orange]="resumen.productosStockBajo > 0"
+      [class.red]="resumen.productosAgotados > 0"
+    >
+      <span>Alertas de stock</span>
+      <strong>
+        {{ resumen.productosStockBajo + resumen.productosAgotados }}
+      </strong>
+      <small>
+        {{ resumen.productosStockBajo }} bajos ·
+        {{ resumen.productosAgotados }} agotados
+      </small>
+    </article>
+  </div>
+
+  <div class="view-tabs" role="tablist" aria-label="Secciones de inventario">
+    <button
+      type="button"
+      [class.active]="vistaActiva === 'existencias'"
+      (click)="cambiarVista('existencias')"
+    >
+      Existencias
+    </button>
+
+    <button
+      type="button"
+      [class.active]="vistaActiva === 'movimientos'"
+      (click)="cambiarVista('movimientos')"
+    >
+      Movimientos
+    </button>
+  </div>
+
+  <section class="content-card">
+    @if (vistaActiva === 'existencias') {
+      <div class="filters inventory-filters">
+        <div class="search-field">
+          <label for="buscar-inventario">Buscar producto</label>
+          <input
+            id="buscar-inventario"
+            type="search"
+            placeholder="Nombre, SKU o ubicación"
+            [(ngModel)]="buscar"
+            (keyup.enter)="buscarInventario()"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="categoria-inventario">Categoría</label>
+          <select
+            id="categoria-inventario"
+            [(ngModel)]="categoria"
+          >
+            <option value="">Todas</option>
+            @for (item of catalogos.categorias; track item) {
+              <option [value]="item">{{ item }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="estado-inventario">Estado de stock</label>
+          <select
+            id="estado-inventario"
+            [(ngModel)]="estadoStock"
+          >
+            <option value="">Todos</option>
+            <option value="Disponible">Disponible</option>
+            <option value="Stock bajo">Stock bajo</option>
+            <option value="Agotado">Agotado</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button
+            type="button"
+            class="primary-button"
+            (click)="buscarInventario()"
+          >
+            Buscar
+          </button>
+
+          <button
+            type="button"
+            class="ghost-button"
+            (click)="limpiarFiltrosInventario()"
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+
+      @if (cargando) {
+        <div class="state-box">
+          <div class="spinner"></div>
+          <p>Cargando inventario...</p>
+        </div>
+      } @else if (error) {
+        <div class="state-box error">
+          <strong>No se pudo cargar el inventario</strong>
+          <p>{{ error }}</p>
+          <button
+            type="button"
+            class="secondary-button"
+            (click)="cargarModulo()"
+          >
+            Reintentar
+          </button>
+        </div>
+      } @else if (inventario.length === 0) {
+        <div class="state-box">
+          <strong>No hay productos con esos filtros</strong>
+          <p>Prueba con otra búsqueda o limpia los filtros.</p>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Categoría</th>
+                <th>Stock</th>
+                <th>Mínimo</th>
+                <th>Ubicación</th>
+                <th>Costo</th>
+                <th>Valor</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (registro of inventario; track registro.idProducto) {
+                <tr>
+                  <td>
+                    <strong>{{ registro.nombre }}</strong>
+                    <small>{{ registro.sku }}</small>
+                  </td>
+
+                  <td>{{ registro.categoria }}</td>
+
+                  <td>
+                    <strong class="stock-number">
+                      {{ registro.stockActual }}
+                    </strong>
+                  </td>
+
+                  <td>{{ registro.stockMinimo }}</td>
+
+                  <td>
+                    <span class="location-text">
+                      {{ registro.ubicacion }}
+                    </span>
+                  </td>
+
+                  <td>{{ registro.costoUnitario | currency: 'MXN' }}</td>
+
+                  <td class="money">
+                    {{ registro.valorInventario | currency: 'MXN' }}
+                  </td>
+
+                  <td>
+                    <span
+                      class="status"
+                      [class]="'status ' + claseEstado(registro.estadoStock)"
+                    >
+                      {{ registro.estadoStock }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <button
+                      type="button"
+                      class="adjust-button"
+                      (click)="abrirNuevoAjuste(registro)"
+                    >
+                      Ajustar
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      <div class="filters movement-filters">
+        <div class="search-field">
+          <label for="buscar-movimiento">Buscar movimiento</label>
+          <input
+            id="buscar-movimiento"
+            type="search"
+            placeholder="Producto, SKU, motivo o folio"
+            [(ngModel)]="buscarMovimiento"
+            (keyup.enter)="buscarMovimientos()"
+          />
+        </div>
+
+        <div class="filter-field">
+          <label for="tipo-movimiento">Tipo</label>
+          <select
+            id="tipo-movimiento"
+            [(ngModel)]="tipoMovimientoFiltro"
+          >
+            <option value="">Todos</option>
+            <option value="Entrada">Entradas</option>
+            <option value="Salida">Salidas</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button
+            type="button"
+            class="primary-button"
+            (click)="buscarMovimientos()"
+          >
+            Buscar
+          </button>
+
+          <button
+            type="button"
+            class="ghost-button"
+            (click)="limpiarFiltrosMovimientos()"
+          >
+            Limpiar
+          </button>
+        </div>
+      </div>
+
+      @if (cargando) {
+        <div class="state-box">
+          <div class="spinner"></div>
+          <p>Cargando movimientos...</p>
+        </div>
+      } @else if (error) {
+        <div class="state-box error">
+          <strong>No se pudieron cargar los movimientos</strong>
+          <p>{{ error }}</p>
+        </div>
+      } @else if (movimientos.length === 0) {
+        <div class="state-box">
+          <strong>No hay movimientos con esos filtros</strong>
+          <p>Los movimientos de compras, ventas y ajustes aparecerán aquí.</p>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Movimiento</th>
+                <th>Fecha</th>
+                <th>Producto</th>
+                <th>Tipo</th>
+                <th>Cantidad</th>
+                <th>Motivo</th>
+                <th>Referencia</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (movimiento of movimientos; track movimiento.idMovimiento) {
+                <tr>
+                  <td class="folio">#{{ movimiento.idMovimiento }}</td>
+
+                  <td>
+                    {{ movimiento.fechaMovimiento | date: 'dd/MM/yyyy HH:mm' }}
+                  </td>
+
+                  <td>
+                    <strong>{{ movimiento.producto.nombre }}</strong>
+                    <small>{{ movimiento.producto.sku }}</small>
+                  </td>
+
+                  <td>
+                    <span
+                      class="movement-type"
+                      [class]="'movement-type ' + claseMovimiento(movimiento.tipoMovimiento)"
+                    >
+                      {{ movimiento.tipoMovimiento }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <strong
+                      class="movement-quantity"
+                      [class.positive]="movimiento.tipoMovimiento === 'Entrada'"
+                      [class.negative]="movimiento.tipoMovimiento === 'Salida'"
+                    >
+                      {{ movimiento.tipoMovimiento === 'Entrada' ? '+' : '-' }}{{ movimiento.cantidad }}
+                    </strong>
+                  </td>
+
+                  <td>
+                    <span class="reason-text">{{ movimiento.motivo }}</span>
+                  </td>
+
+                  <td>{{ referenciaMovimiento(movimiento) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+</section>
+
+@if (mostrarAjuste) {
+  <div class="modal-backdrop" (click)="cerrarAjuste()">
+    <section class="modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <span>Movimiento manual</span>
+          <h3>Nuevo ajuste de inventario</h3>
+        </div>
+
+        <button
+          type="button"
+          class="close-button"
+          (click)="cerrarAjuste()"
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="producto-ajuste">Producto</label>
+          <select
+            id="producto-ajuste"
+            [(ngModel)]="idProductoAjuste"
+            (ngModelChange)="actualizarUbicacionDesdeProducto()"
+          >
+            <option [ngValue]="null">Selecciona un producto</option>
+            @for (producto of catalogos.productos; track producto.idProducto) {
+              <option [ngValue]="producto.idProducto">
+                {{ producto.sku }} · {{ producto.nombre }}
+              </option>
+            }
+          </select>
+        </div>
+
+        @if (productoAjusteSeleccionado(); as producto) {
+          <div class="selected-product">
+            <div>
+              <span>Stock actual</span>
+              <strong>{{ producto.stockActual }}</strong>
+            </div>
+
+            <div>
+              <span>Stock mínimo</span>
+              <strong>{{ producto.stockMinimo }}</strong>
+            </div>
+
+            <div>
+              <span>Categoría</span>
+              <strong>{{ producto.categoria }}</strong>
+            </div>
+          </div>
+        }
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="tipo-ajuste">Tipo de movimiento</label>
+            <select
+              id="tipo-ajuste"
+              [(ngModel)]="tipoMovimientoAjuste"
+            >
+              <option value="Entrada">Entrada</option>
+              <option value="Salida">Salida</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="cantidad-ajuste">Cantidad</label>
+            <input
+              id="cantidad-ajuste"
+              type="number"
+              min="1"
+              step="1"
+              [(ngModel)]="cantidadAjuste"
+            />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="ubicacion-ajuste">Ubicación</label>
+          <input
+            id="ubicacion-ajuste"
+            type="text"
+            maxlength="100"
+            placeholder="Ej. Almacén de componentes"
+            [(ngModel)]="ubicacionAjuste"
+          />
+        </div>
+
+        <div class="form-field">
+          <label for="motivo-ajuste">Motivo</label>
+          <textarea
+            id="motivo-ajuste"
+            rows="3"
+            maxlength="150"
+            placeholder="Ej. Conteo físico, producto dañado o devolución"
+            [(ngModel)]="motivoAjuste"
+          ></textarea>
+        </div>
+
+        <div
+          class="adjustment-preview"
+          [class.entry]="tipoMovimientoAjuste === 'Entrada'"
+          [class.exit]="tipoMovimientoAjuste === 'Salida'"
+        >
+          <span>
+            {{ tipoMovimientoAjuste === 'Entrada' ? 'Se agregarán' : 'Se descontarán' }}
+          </span>
+          <strong>{{ cantidadAjuste || 0 }} unidades</strong>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message">
+            {{ mensajeFormulario }}
+          </div>
+        }
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="guardando"
+          (click)="cerrarAjuste()"
+        >
+          Cancelar
+        </button>
+
+        <button
+          type="button"
+          class="primary-button"
+          [disabled]="guardando"
+          (click)="guardarAjuste()"
+        >
+          {{ guardando ? 'Guardando...' : 'Registrar ajuste' }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

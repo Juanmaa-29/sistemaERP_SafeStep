@@ -1,0 +1,475 @@
+<section class="pagos-caja-page">
+  <div class="page-heading">
+    <div>
+      <p>Finanzas</p>
+      <h2>Pagos y caja</h2>
+      <span>Consulta cobros, egresos y el saldo disponible registrado en el ERP.</span>
+    </div>
+
+    <div class="heading-actions">
+      <button
+        type="button"
+        class="secondary-button"
+        (click)="abrirMovimiento()"
+      >
+        + Nuevo movimiento
+      </button>
+
+      <button
+        type="button"
+        class="primary-button"
+        (click)="abrirPago()"
+      >
+        + Registrar pago
+      </button>
+    </div>
+  </div>
+
+  <div class="summary-grid">
+    <article class="summary-card purple">
+      <span>Saldo disponible</span>
+      <strong>{{ resumen.saldoDisponible | currency: 'MXN' }}</strong>
+      <small>Ingresos menos egresos confirmados</small>
+    </article>
+
+    <article class="summary-card green">
+      <span>Ingresos</span>
+      <strong>{{ resumen.ingresos | currency: 'MXN' }}</strong>
+      <small>{{ resumen.cobradoVentas | currency: 'MXN' }} cobrados en ventas</small>
+    </article>
+
+    <article class="summary-card orange">
+      <span>Egresos</span>
+      <strong>{{ resumen.egresos | currency: 'MXN' }}</strong>
+      <small>Compras y gastos registrados</small>
+    </article>
+
+    <article class="summary-card blue">
+      <span>Por cobrar</span>
+      <strong>{{ resumen.saldoPorCobrar | currency: 'MXN' }}</strong>
+      <small>{{ resumen.ventasPendientes }} ventas pendientes</small>
+    </article>
+  </div>
+
+  <section class="content-card">
+    <div class="filters">
+      <div class="search-field">
+        <label for="buscar-finanzas">Buscar</label>
+        <input
+          id="buscar-finanzas"
+          type="search"
+          placeholder="Cliente, venta, concepto o referencia"
+          [(ngModel)]="buscar"
+          (keyup.enter)="cargarDatos()"
+        />
+      </div>
+
+      <div class="filter-field">
+        <label for="metodo-finanzas">Método</label>
+        <select id="metodo-finanzas" [(ngModel)]="metodoPagoFiltro">
+          <option value="">Todos</option>
+          @for (metodo of metodosPago; track metodo) {
+            <option [value]="metodo">{{ metodo }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="tipo-finanzas">Tipo de caja</label>
+        <select id="tipo-finanzas" [(ngModel)]="tipoMovimientoFiltro">
+          <option value="">Todos</option>
+          <option value="Ingreso">Ingreso</option>
+          <option value="Egreso">Egreso</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="primary-button"
+          (click)="cargarDatos()"
+        >
+          Filtrar
+        </button>
+
+        <button
+          type="button"
+          class="ghost-button"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button
+        type="button"
+        [class.active]="pestanaActiva === 'pagos'"
+        (click)="cambiarPestana('pagos')"
+      >
+        Pagos de ventas
+      </button>
+
+      <button
+        type="button"
+        [class.active]="pestanaActiva === 'caja'"
+        (click)="cambiarPestana('caja')"
+      >
+        Movimientos de caja
+      </button>
+    </div>
+
+    @if (cargando) {
+      <div class="state-box">
+        <div class="spinner"></div>
+        <p>Cargando información financiera...</p>
+      </div>
+    } @else if (error) {
+      <div class="state-box error">
+        <strong>No fue posible cargar el módulo</strong>
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="secondary-button"
+          (click)="cargarDatos()"
+        >
+          Reintentar
+        </button>
+      </div>
+    } @else if (pestanaActiva === 'pagos') {
+      <div class="section-heading">
+        <div>
+          <h3>Ventas pendientes de cobro</h3>
+          <p>Registra abonos o liquida una venta a crédito.</p>
+        </div>
+      </div>
+
+      @if (ventasPendientes.length === 0) {
+        <div class="empty-inline">No hay ventas pendientes con los filtros actuales.</div>
+      } @else {
+        <div class="table-wrapper compact-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Venta</th>
+                <th>Cliente</th>
+                <th>Total</th>
+                <th>Pagado</th>
+                <th>Pendiente</th>
+                <th>Acción</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (venta of ventasPendientes; track venta.idVenta) {
+                <tr>
+                  <td>
+                    <strong>#{{ venta.idVenta }}</strong>
+                    <small>{{ venta.fechaVenta | date: 'dd/MM/yyyy' }}</small>
+                  </td>
+                  <td>{{ venta.cliente.nombre }}</td>
+                  <td>{{ venta.total | currency: 'MXN' }}</td>
+                  <td>{{ venta.totalPagado | currency: 'MXN' }}</td>
+                  <td class="pending-amount">
+                    {{ venta.saldoPendiente | currency: 'MXN' }}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      class="action-button"
+                      (click)="abrirPago(venta)"
+                    >
+                      Registrar abono
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <div class="section-heading payments-heading">
+        <div>
+          <h3>Historial de pagos</h3>
+          <p>Cobros que ya fueron registrados.</p>
+        </div>
+      </div>
+
+      @if (pagos.length === 0) {
+        <div class="empty-inline">No hay pagos para mostrar.</div>
+      } @else {
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Venta / Cliente</th>
+                <th>Método</th>
+                <th>Referencia</th>
+                <th>Monto</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (pago of pagos; track pago.idPago) {
+                <tr>
+                  <td>{{ pago.fechaPago | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>
+                    <strong>Venta #{{ pago.idVenta }}</strong>
+                    <small>{{ pago.cliente }}</small>
+                  </td>
+                  <td>{{ pago.metodoPago }}</td>
+                  <td>{{ pago.referencia || 'Sin referencia' }}</td>
+                  <td class="income-amount">{{ pago.monto | currency: 'MXN' }}</td>
+                  <td>
+                    <span class="status-badge confirmado">{{ pago.estado }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    } @else {
+      @if (movimientosCaja.length === 0) {
+        <div class="state-box">
+          <strong>No hay movimientos para mostrar</strong>
+          <p>Modifica los filtros o registra un nuevo movimiento.</p>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Concepto</th>
+                <th>Tipo</th>
+                <th>Método</th>
+                <th>Referencia</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (movimiento of movimientosCaja; track movimiento.idMovimientoCaja) {
+                <tr>
+                  <td>{{ movimiento.fechaMovimiento | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ movimiento.concepto }}</td>
+                  <td>
+                    <span
+                      class="movement-badge"
+                      [class]="'movement-badge ' + claseMovimiento(movimiento.tipo)"
+                    >
+                      {{ movimiento.tipo }}
+                    </span>
+                  </td>
+                  <td>{{ movimiento.metodoPago }}</td>
+                  <td>
+                    {{ movimiento.referenciaTipo || 'Manual' }}
+                    @if (movimiento.referenciaId) {
+                      #{{ movimiento.referenciaId }}
+                    }
+                  </td>
+                  <td
+                    [class.income-amount]="movimiento.tipo === 'Ingreso'"
+                    [class.expense-amount]="movimiento.tipo === 'Egreso'"
+                  >
+                    {{ movimiento.monto | currency: 'MXN' }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  </section>
+</section>
+
+@if (mostrarPago) {
+  <div class="modal-backdrop" (click)="cerrarPago()">
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <p>Cobro de venta</p>
+          <h3>Registrar pago</h3>
+        </div>
+        <button type="button" class="close-button" (click)="cerrarPago()">×</button>
+      </div>
+
+      <form class="finance-form" (submit)="guardarPago(); $event.preventDefault()">
+        <div class="form-grid">
+          <div class="form-field form-field-wide">
+            <label for="venta-pago">Venta pendiente *</label>
+            <select
+              id="venta-pago"
+              [(ngModel)]="idVentaPago"
+              name="idVentaPago"
+              (ngModelChange)="actualizarMontoPago()"
+            >
+              <option [ngValue]="null">Selecciona una venta</option>
+              @for (venta of ventasPendientes; track venta.idVenta) {
+                <option [ngValue]="venta.idVenta">
+                  #{{ venta.idVenta }} · {{ venta.cliente.nombre }} · {{ venta.saldoPendiente | currency: 'MXN' }}
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="monto-pago">Monto *</label>
+            <input
+              id="monto-pago"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="montoPago"
+              name="montoPago"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="metodo-pago">Método *</label>
+            <select id="metodo-pago" [(ngModel)]="metodoPago" name="metodoPago">
+              @for (metodo of metodosPago; track metodo) {
+                <option [value]="metodo">{{ metodo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="fecha-pago">Fecha y hora *</label>
+            <input id="fecha-pago" type="datetime-local" [(ngModel)]="fechaPago" name="fechaPago" />
+          </div>
+
+          <div class="form-field">
+            <label for="referencia-pago">Referencia</label>
+            <input
+              id="referencia-pago"
+              type="text"
+              maxlength="100"
+              placeholder="Transferencia, recibo, nota..."
+              [(ngModel)]="referenciaPago"
+              name="referenciaPago"
+            />
+          </div>
+        </div>
+
+        @if (ventaSeleccionada()) {
+          <div class="selected-summary">
+            <span>Saldo pendiente</span>
+            <strong>{{ ventaSeleccionada()!.saldoPendiente | currency: 'MXN' }}</strong>
+          </div>
+        }
+
+        @if (mensajeFormulario) {
+          <div class="form-message error">{{ mensajeFormulario }}</div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="cerrarPago()">Cancelar</button>
+          <button type="submit" class="primary-button" [disabled]="guardando">
+            {{ guardando ? 'Guardando...' : 'Registrar pago' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
+
+@if (mostrarMovimiento) {
+  <div class="modal-backdrop" (click)="cerrarMovimiento()">
+    <section
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <div>
+          <p>Registro manual</p>
+          <h3>Nuevo movimiento de caja</h3>
+        </div>
+        <button type="button" class="close-button" (click)="cerrarMovimiento()">×</button>
+      </div>
+
+      <form class="finance-form" (submit)="guardarMovimiento(); $event.preventDefault()">
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="tipo-movimiento">Tipo *</label>
+            <select id="tipo-movimiento" [(ngModel)]="tipoMovimiento" name="tipoMovimiento">
+              <option value="Ingreso">Ingreso</option>
+              <option value="Egreso">Egreso</option>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="monto-movimiento">Monto *</label>
+            <input
+              id="monto-movimiento"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [(ngModel)]="montoMovimiento"
+              name="montoMovimiento"
+            />
+          </div>
+
+          <div class="form-field form-field-wide">
+            <label for="concepto-movimiento">Concepto *</label>
+            <input
+              id="concepto-movimiento"
+              type="text"
+              maxlength="180"
+              placeholder="Ejemplo: pago de internet o ingreso adicional"
+              [(ngModel)]="conceptoMovimiento"
+              name="conceptoMovimiento"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="metodo-movimiento">Método *</label>
+            <select
+              id="metodo-movimiento"
+              [(ngModel)]="metodoMovimiento"
+              name="metodoMovimiento"
+            >
+              @for (metodo of metodosPago; track metodo) {
+                <option [value]="metodo">{{ metodo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="fecha-movimiento">Fecha y hora *</label>
+            <input
+              id="fecha-movimiento"
+              type="datetime-local"
+              [(ngModel)]="fechaMovimiento"
+              name="fechaMovimiento"
+            />
+          </div>
+        </div>
+
+        @if (mensajeFormulario) {
+          <div class="form-message error">{{ mensajeFormulario }}</div>
+        }
+
+        <div class="modal-actions">
+          <button type="button" class="secondary-button" (click)="cerrarMovimiento()">Cancelar</button>
+          <button type="submit" class="primary-button" [disabled]="guardando">
+            {{ guardando ? 'Guardando...' : 'Guardar movimiento' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}
